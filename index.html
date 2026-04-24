@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <title>GIS Sangtombolang | Alfahrabi Lauma</title>
+        
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+
+        <style>
+            :root {
+                --primary: #f59e0b; 
+                --accent: #10b981; 
+                --bg-dark: #0f172a;
+                --sidebar-grad: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            }
+
+            body, html { 
+                margin: 0; padding: 0; height: 100%; width: 100%; 
+                font-family: 'Plus Jakarta Sans', sans-serif;
+                background: var(--bg-dark);
+                overflow: hidden;
+            }
+
+            #app-wrapper { display: flex; height: 100vh; width: 100vw; }
+
+            /* SIDEBAR DESIGN */
+            #sidebar {
+                width: 360px;
+                background: var(--sidebar-grad);
+                border-right: 1px solid rgba(245, 158, 11, 0.2);
+                display: flex;
+                flex-direction: column;
+                z-index: 1001;
+                padding: 30px;
+                box-shadow: 10px 0 30px rgba(0,0,0,0.5);
+            }
+
+            /* LABEL SANGTOMBOLANG */
+            .main-label { margin-bottom: 40px; }
+            .main-label h2 {
+                color: white; 
+                margin: 0; 
+                letter-spacing: 3px; 
+                font-weight: 800;
+                font-size: 1.5rem;
+            }
+            .underline { height: 3px; width: 60px; background: var(--primary); margin-top: 8px; }
+
+            .dev-info {
+                border-left: 3px solid var(--primary);
+                padding-left: 15px;
+                margin-bottom: 30px;
+            }
+
+            .btn-feature {
+                background: rgba(255,255,255,0.03);
+                border: 1px solid rgba(255,255,255,0.1);
+                color: #e2e8f0;
+                padding: 15px;
+                border-radius: 12px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                transition: 0.3s;
+                margin-bottom: 10px;
+                font-size: 0.85rem;
+                font-weight: 600;
+            }
+
+            .btn-feature:hover {
+                background: rgba(245, 158, 11, 0.1);
+                border-color: var(--primary);
+                color: var(--primary);
+                transform: translateX(5px);
+            }
+
+            /* MAP STYLING */
+            #map-container { flex: 1; position: relative; }
+            #map { height: 100%; width: 100%; background: #020617; }
+
+            .status-tag {
+                position: absolute; top: 20px; right: 20px;
+                background: rgba(15, 23, 42, 0.8);
+                padding: 8px 15px; border-radius: 20px;
+                font-size: 0.7rem; color: white; z-index: 1000;
+                border: 1px solid rgba(255,255,255,0.1);
+                backdrop-filter: blur(5px);
+            }
+        </style>
+    </head>
+    <body>
+
+        <div id="app-wrapper">
+            <aside id="sidebar">
+                <div class="main-label">
+                    <h2>SANGTOMBOLANG</h2>
+                    <div class="underline"></div>
+                </div>
+
+                <div class="dev-info">
+                    <div style="font-size: 0.65rem; color: var(--primary); font-weight: 800;">DEVELOPER</div>
+                    <div style="font-size: 1.1rem; color: white; font-weight: 700;">ALFAHRABI LAUMA</div>
+                    <div style="font-size: 0.75rem; color: #94a3b8;">NIM: 241011060024</div>
+                </div>
+
+                <div class="nav-section">
+                    <p style="font-size: 0.7rem; color: #64748b; font-weight: 800; margin-bottom: 15px; text-transform: uppercase;">Kontrol Peta</p>
+                    
+                    <button class="btn-feature" onclick="toggleSatellite()">
+                        <i class="fas fa-satellite"></i> Google Satellite
+                    </button>
+                    
+                    <button class="btn-feature" onclick="toggleDarkMode()">
+                        <i class="fas fa-moon"></i> Mode Malam (Dark)
+                    </button>
+
+                    <button class="btn-feature" onclick="fitToData()">
+                        <i class="fas fa-expand-arrows-alt"></i> Lihat Seluruh Wilayah
+                    </button>
+
+                    <button class="btn-feature" style="margin-top: 20px; color: #fb7185;" onclick="location.reload()">
+                        <i class="fas fa-sync-alt"></i> Refresh System
+                    </button>
+                </div>
+
+                <div style="margin-top: auto; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 10px;">
+                    <span style="font-size: 0.7rem; color: #94a3b8;">Koordinat Kursor:</span><br>
+                    <span id="live-loc" style="font-size: 0.85rem; color: white; font-weight: 600; font-family: monospace;">-</span>
+                </div>
+            </aside>
+
+            <main id="map-container">
+                <div class="status-tag">
+                    <i class="fas fa-circle" style="color: var(--accent); font-size: 8px; margin-right: 5px;"></i> System Active
+                </div>
+                <div id="map"></div>
+            </main>
+        </div>
+
+        <script src="js/leaflet.js"></script>
+        <script src="data/ADMINISTRASIKECAMATAN_AR_50K_1.js"></script>
+        <script src="data/RumahMakan_2.js"></script>
+
+        <script>
+            var map = L.map('map', { zoomControl: false }).setView([0.77, 123.82], 12);
+
+            // 1. Basemaps (Google Satellite lyrs=s untuk murni satelit)
+            var googleSat = L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}');
+            var darkMap = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png');
+            var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+            function toggleSatellite() { 
+                map.addLayer(googleSat); 
+                map.removeLayer(darkMap); 
+                map.removeLayer(osm); 
+            }
+            function toggleDarkMode() { 
+                map.addLayer(darkMap); 
+                map.removeLayer(googleSat); 
+                map.removeLayer(osm); 
+            }
+
+            // 2. Layer Administrasi
+            var adminLayer = L.geoJson(json_ADMINISTRASIKECAMATAN_AR_50K_1, {
+                style: { color: '#f59e0b', weight: 1.5, fillOpacity: 0.1 },
+                onEachFeature: function(feature, layer) {
+                    layer.bindPopup('<b>Desa: ' + (feature.properties['NAMOBJ'] || '-') + '</b>');
+                }
+            }).addTo(map);
+
+            // 3. LAYER RUMAH MAKAN (Label merah yang kamu tandai tetap ada)
+            var rumahMakanLayer = L.geoJson(json_RumahMakan_2, {
+                pointToLayer: function (feature, latlng) {
+                    return L.circleMarker(latlng, {
+                        radius: 6,
+                        fillColor: "#ff0000", // Merah sesuai permintaan
+                        color: "#fff",
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    });
+                },
+                onEachFeature: function(feature, layer) {
+                    layer.bindPopup('<b>Rumah Makan:</b><br>' + (feature.properties['TempatMakan'] || 'Rumah Makan'));
+                }
+            }).addTo(map);
+
+            function fitToData() { map.fitBounds(adminLayer.getBounds()); }
+
+            // Live Tracking
+            map.on('mousemove', function(e) {
+                document.getElementById('live-loc').innerHTML = 
+                    e.latlng.lat.toFixed(4) + " , " + e.latlng.lng.toFixed(4);
+            });
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+        </script>
+    </body>
+</html>
